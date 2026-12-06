@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# sigmaos-fonts — fontconfig manager for SigmaOS.
+# List/inspect/install/remove fonts, rebuild font cache.
+# Inspired by fontconfig(5), GNOME Fonts, and fc-list(1).
+#
+# Commands:
+#   sigmaos-fonts list [FILTER]       Installed fonts (fc-list)
+#   sigmaos-fonts info FAMILY         Font details (fc-scan/fc-match)
+#   sigmaos-fonts install FILE...     Install font(s) to ~/.local/share/fonts
+#   sigmaos-fonts remove FILE         Remove installed font by filename
+#   sigmaos-fonts refresh             Rebuild font cache (fc-cache -fv)
+#   -h, --help                        Show this help
+#
+# Exit code: 0 ok, 1 usage, 2 fontconfig missing.
+
+set -u
+PROG="sigmaos-fonts"
+FC_LIST="${SIGMAOS_FC_LIST:-fc-list}"
+FC_MATCH="${SIGMAOS_FC_MATCH:-fc-match}"
+FC_SCAN="${SIGMAOS_FC_SCAN:-fc-scan}"
+FC_CACHE="${SIGMAOS_FC_CACHE:-fc-cache}"
+FONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  list [FILTER]     Installed fonts matching FILTER
+  info FAMILY       Font match details
+  install FILE...   Install font file(s) to ~/.local/share/fonts
+  remove FILE       Remove font by basename
+  refresh           Rebuild font cache
+  -h, --help        Show this help
+EOF
+}
+
+have_fc() {
+    command -v "$FC_LIST" >/dev/null 2>&1 || {
+        echo "$PROG: fontconfig tools missing (sudo pacman -S fontconfig)" >&2; return 2; }
+}
+
+cmd_list() {
+    have_fc || return 2
+    local f="${1:-}"
+    "$FC_LIST" 2>/dev/null | grep -i "$f" | head -40
+}
+
+cmd_info() {
+    have_fc || return 2
+    local fam="${1:-}"
+    [[ -n "$fam" ]] || { echo "Usage: $PROG info FAMILY" >&2; return 1; }
+    "$FC_MATCH" -v "$fam" 2>/dev/null | grep -E 'family|style|file|size' | head -10
+}
+
+cmd_install() {
+    have_fc || return 2
+    [[ $# -gt 0 ]] || { echo "Usage: $PROG install FILE..." >&2; return 1; }
+    mkdir -p "$FONT_DIR"
+    local ok=0
+    for f in "$@"; do
+        [[ -f "$f" ]] || { echo "skip: $f not found" >&2; continue; }
+        cp "$f" "$FONT_DIR/" && { echo "installed: $(basename "$f")"; ok=1; }
+    done
+    (( ok )) && "$FC_CACHE" -f "$FONT_DIR" >/dev/null 2>&1
+    (( ok )) || return 1
+}
+
+cmd_remove() {
+    have_fc || return 2
+    local name="${1:-}"
+    [[ -n "$name" ]] || { echo "Usage: $PROG remove FILE" >&2; return 1; }
+    rm -f "$FONT_DIR/$name" && "$FC_CACHE" -f "$FONT_DIR" >/dev/null 2>&1 && echo "removed: $name"
+}
+
+cmd_refresh() {
+    have_fc || return 2
+    "$FC_CACHE" -fv 2>&1 | tail -5 && echo "font cache rebuilt"
+}
+
+case "${1:-list}" in
+    list)    shift; cmd_list "$@" ;;
+    info)    shift; cmd_info "$@" ;;
+    install) shift; cmd_install "$@" ;;
+    remove)  shift; cmd_remove "$@" ;;
+    refresh) cmd_refresh ;;
+    -h|--help|help) usage; exit 0 ;;
+    "")      cmd_list ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
