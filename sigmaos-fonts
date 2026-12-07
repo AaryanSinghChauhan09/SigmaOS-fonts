@@ -67,8 +67,8 @@ cmd_install() {
 
 cmd_remove() {
     have_fc || return 2
-    local name="${1:-}"
-    [[ -n "$name" ]] || { echo "Usage: $PROG remove FILE" >&2; return 1; }
+    local name="$(basename "${1:-}")"
+    [[ -n "$name" && "$name" != "." && "$name" != ".." ]] || { echo "Usage: $PROG remove FILE" >&2; return 1; }
     rm -f "$FONT_DIR/$name" && "$FC_CACHE" -f "$FONT_DIR" >/dev/null 2>&1 && echo "removed: $name"
 }
 
