@@ -1,6 +1,6 @@
 ---
 name: sigmaos-fonts-maintenance
-description: Maintain SigmaOS-fonts (sigmaos): Fontconfig manager — list, install, remove, refresh font cache.
+description: "Maintain SigmaOS-fonts (sigmaos): Fontconfig manager — list, install, remove, refresh font cache."
 ---
 
 # SigmaOS-fonts Maintenance & Parity Skill
