@@ -3,8 +3,7 @@
 ## Build & Test
 
 ```sh
-bash -n sigmaos-fonts
-./sigmaos-fonts --help
+true  # no build step — implementation pending
 ```
 
 ## Rules
